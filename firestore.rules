@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidSubject(data) {
+      return data.keys().hasAll(['id', 'name', 'color', 'topics'])
+        && data.keys().size() == 4
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.color is string && data.color.size() <= 50
+        && data.topics is list && data.topics.size() <= 50;
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll(['id', 'subjectId', 'day', 'startTime', 'endTime'])
+        && data.keys().size() == 5
+        && data.id is string && data.id.size() <= 128
+        && data.subjectId is string && data.subjectId.size() <= 128
+        && data.day is string && data.day.size() <= 20
+        && data.startTime is string && data.startTime.size() == 5
+        && data.endTime is string && data.endTime.size() == 5;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'title', 'message', 'time', 'read', 'type'])
+        && data.keys().size() == 6
+        && data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() <= 200
+        && data.message is string && data.message.size() <= 1000
+        && data.time is string && data.time.size() <= 50
+        && data.read is bool
+        && data.type in ['reminder', 'achievement', 'system'];
+    }
+
+    // --- Path Assignments ---
+
+    // Subjects
+    match /users/{userId}/subjects/{subjectId} {
+      allow read: if isOwner(userId);
+      allow create: if isVerified() && isOwner(userId) && isValidId(subjectId) && isValidSubject(incoming());
+      allow update: if isVerified() && isOwner(userId) && isValidSubject(incoming()) && (
+        // Action: Generic update (topics, color, name)
+        incoming().diff(existing()).affectedKeys().hasAny(['name', 'color', 'topics']) &&
+        incoming().id == existing().id // id is immortal
+      );
+      allow delete: if isVerified() && isOwner(userId);
+    }
+
+    // Sessions
+    match /users/{userId}/sessions/{sessionId} {
+      allow read: if isOwner(userId);
+      allow create: if isVerified() && isOwner(userId) && isValidId(sessionId) && isValidSession(incoming());
+      allow update: if isVerified() && isOwner(userId) && isValidSession(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasAny(['subjectId', 'day', 'startTime', 'endTime']) &&
+        incoming().id == existing().id // id is immortal
+      );
+      allow delete: if isVerified() && isOwner(userId);
+    }
+
+    // Notifications
+    match /users/{userId}/notifications/{notificationId} {
+      allow read: if isOwner(userId);
+      allow create: if isVerified() && isOwner(userId) && isValidId(notificationId) && isValidNotification(incoming());
+      allow update: if isVerified() && isOwner(userId) && isValidNotification(incoming()) && (
+        // Action: Mark as read
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
+        incoming().id == existing().id // id is immortal
+      );
+      allow delete: if isVerified() && isOwner(userId);
+    }
+  }
+}

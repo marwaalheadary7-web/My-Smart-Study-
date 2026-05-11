@@ -1,0 +1,68 @@
+{
+  "entities": {
+    "Subject": {
+      "title": "Subject",
+      "description": "A study subject",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "color": { "type": "string" },
+        "topics": { "type": "array", "items": { "$ref": "Topic" } }
+      },
+      "required": ["id", "name", "color", "topics"]
+    },
+    "Session": {
+      "title": "Session",
+      "description": "A study session",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "day": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" }
+      },
+      "required": ["id", "subjectId", "day", "startTime", "endTime"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "A user notification",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "time": { "type": "string" },
+        "read": { "type": "boolean" },
+        "type": { "type": "string", "enum": ["reminder", "achievement", "system"] }
+      },
+      "required": ["id", "title", "message", "time", "read", "type"]
+    },
+    "Topic": {
+      "title": "Topic",
+      "description": "A topic within a subject",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "completed": { "type": "boolean" }
+      },
+      "required": ["id", "title", "completed"]
+    }
+  },
+  "firestore": {
+    "users/{userId}/subjects/{subjectId}": {
+      "schema": "Subject",
+      "description": "User's study subjects"
+    },
+    "users/{userId}/sessions/{sessionId}": {
+      "schema": "Session",
+      "description": "User's study sessions"
+    },
+    "users/{userId}/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User's notifications"
+    }
+  }
+}
